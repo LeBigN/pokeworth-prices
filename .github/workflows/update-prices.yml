@@ -33,6 +33,10 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ] && [ "$(python3 -c 'import json;print(json.load(open("prices.json"))["updated_at"][:10])')" = "$(date -u +%F)" ]; then fait=oui; fi
           echo "fait=$fait" >> "$GITHUB_OUTPUT"
 
+      - name: Contrôles
+        if: steps.jour.outputs.fait != 'oui'
+        run: for t in test_*.py; do python "$t" || exit 1; done
+
       - name: Build prices.json
         if: steps.jour.outputs.fait != 'oui'
         run: python build_feed.py

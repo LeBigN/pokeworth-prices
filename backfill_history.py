@@ -201,7 +201,7 @@ def main() -> None:
     for item in items:
         pid = source.matches.get(item["id"])
         entry = prices.get(item["id"])
-        if pid is None or entry is None or not usd.get(pid):
+        if pid is None or entry is None or entry.get("masque") or not usd.get(pid):
             continue
         history = entry.get("history") or []
         real_days = sorted(parse(p["date"]).date() for p in history if not p.get("est"))

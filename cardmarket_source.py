@@ -22,6 +22,8 @@ import time
 import unicodedata
 import urllib.request
 
+import controle
+
 BASE = "https://downloads.s3.cardmarket.com/productCatalog"
 PRODUCTS_URL = f"{BASE}/productList/products_nonsingles_6.json"
 PRICE_GUIDE_URL = f"{BASE}/priceGuide/price_guide_6.json"
@@ -137,6 +139,8 @@ class CardmarketSource:
         self._set_tokens = set_tokens
         for item in items:
             self._match(item)
+        self.matches, self.ecartes = controle.filtrer(items, self.matches, products)
+        self.douteux: dict[str, str] = {}
 
     # -- correspondance ------------------------------------------------------------------------
 
@@ -165,6 +169,8 @@ class CardmarketSource:
                 continue
             if cand["kind"] != kind:
                 continue
+            if controle.mauvais_produit(item, self.products[cand["id"]]["name"]):
+                continue
             extra = cand["tokens"] - wanted
             if kind == "coffret":
                 own = {t for t in title_tokens} - wanted
@@ -184,7 +190,7 @@ class CardmarketSource:
 
     # -- prix ----------------------------------------------------------------------------------
 
-    def quote(self, item: dict) -> dict:
+    def quote(self, item: dict, temoin: float | None = None) -> dict:
         pid = self.matches.get(item["id"])
         if pid is None:
             raise LookupError("produit Cardmarket non associé (voir --report)")
@@ -194,8 +200,12 @@ class CardmarketSource:
         trend = g.get("trend") or g.get("avg") or None
         if not trend or trend <= 0:
             raise LookupError(f"prix nul pour idProduct {pid}")
+        raison = controle.incredible(float(trend), g.get("low"), temoin)
+        if raison:
+            self.douteux[item["id"]] = raison
+            raise LookupError(f"{raison} (idProduct {pid})")
         return {"trend": round(float(trend), 2),
-                "low_fr": round(float(g["low"]), 2) if g.get("low") else None,
+                "low_fr": controle.offre(g.get("low")),
                 "avg_30d": round(float(g["avg30"]), 2) if g.get("avg30") else None}
 
     def report(self, items: list[dict]) -> str:
