@@ -3,6 +3,7 @@ name: Update prices
 on:
   schedule:
     - cron: "17 4 * * *"       # une fois par jour (04h17 UTC)
+    - cron: "47 13 * * *"      # rattrapage : ne fait rien si les prix du jour sont déjà publiés (le lissage ne doit passer qu'une fois)
   workflow_dispatch:            # bouton « Run workflow » pour lancer à la main
 
 permissions:
@@ -25,7 +26,15 @@ jobs:
       - name: Install dependencies
         run: echo "aucune dépendance (build_feed.py n utilise que la bibliothèque standard)"
 
+      - name: Déjà publié aujourd'hui ?
+        id: jour
+        run: |
+          fait=non
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$(python3 -c 'import json;print(json.load(open("prices.json"))["updated_at"][:10])')" = "$(date -u +%F)" ]; then fait=oui; fi
+          echo "fait=$fait" >> "$GITHUB_OUTPUT"
+
       - name: Build prices.json
+        if: steps.jour.outputs.fait != 'oui'
         run: python build_feed.py
         env:
           PYTHONUNBUFFERED: "1"
@@ -33,6 +42,7 @@ jobs:
           EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}  # facultatif
 
       - name: Commit if changed
+        if: steps.jour.outputs.fait != 'oui'
         run: |
           git config user.name "prices-bot"
           git config user.email "prices-bot@users.noreply.github.com"
