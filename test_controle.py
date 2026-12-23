@@ -1,4 +1,7 @@
 """python3 test_controle.py"""
+import json
+import pathlib
+
 import controle as c
 
 
@@ -18,6 +21,10 @@ def main():
     assert c.incredible(96995.81, None) and c.incredible(99.99, 49999) and c.incredible(8812, 360000)
     assert not c.incredible(184.48, 150) and not c.incredible(185, 20, temoin=170) and c.incredible(96995, None, temoin=9000)
     assert c.offre(1_000_000) is None and c.offre(0) is None and c.offre(12.5) == 12.5
+    # Une fiche jumelle mal orthographiée serait ignorée en silence.
+    ici = pathlib.Path(__file__).resolve().parent
+    catalogue = {i["id"] for i in json.loads((ici / "items_pokemon_fr.json").read_text("utf-8"))["items"]}
+    assert c.PARTAGE_OK <= catalogue, c.PARTAGE_OK - catalogue
     print("ok controle")
 
 
