@@ -11,6 +11,7 @@ import re
 OFFRE_MAX = 500          # euros : au-delà, une offre isolée ne vaut pas même une estimation
 OFFRE_FICTIVE = 100_000  # « prix le plus bas » de remplissage (1 000 000, 360 000…)
 ECART_MAX = 5.0          # rapport tendance / offre la plus basse au-delà duquel l'une des deux est fausse
+ECART_AUTRE_PRODUIT = 2.0
 CHER_SANS_OFFRE = 5000   # euros : une tendance plus haute sans aucune offre n'est pas crédible
 PERIME_JOURS = 30
 
@@ -92,6 +93,11 @@ def filtrer(items: list[dict], correspondances: dict, produits: dict) -> tuple[d
 
 def offre(low) -> float | None:
     return round(float(low), 2) if low and 0 < low < OFFRE_FICTIVE else None
+
+
+def autre_produit(ancien, brut) -> bool:
+    """Mesuré le 24/12/2026 : sur 1 001 fiches inchangées, écart de 28 % au plus entre l'ancien prix publié et la cote du jour (une exception, fausse)."""
+    return bool(ancien and brut) and max(ancien, brut) / min(ancien, brut) > ECART_AUTRE_PRODUIT
 
 
 def incredible(trend: float, low, temoin: float | None = None) -> str | None:

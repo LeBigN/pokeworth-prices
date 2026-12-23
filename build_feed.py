@@ -204,7 +204,9 @@ def main() -> None:
         hidden = old.get("history_masque", [])
         previous_trend = old.get("trend")
         # Fiche changée (ou demi-display jusqu'ici au prix du display) : ni lissage ni courbe repris de l'autre produit.
-        other_product = old.get("cm") != pid if "cm" in old else controle.est_demi(item)
+        # Anciens relevés sans fiche connue : un écart de plus du double avec la cote du jour trahit l'autre produit.
+        brut = (_SOURCE.guide.get(pid) or {}).get("trend")
+        other_product = old.get("cm") != pid if "cm" in old else controle.est_demi(item) or controle.autre_produit(previous_trend, brut)
         if other_product:
             hidden, old, previous_trend = hidden + old.get("history", []), {}, None
         elif old.get("masque"):

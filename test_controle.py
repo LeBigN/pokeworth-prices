@@ -19,6 +19,7 @@ def main():
                                   {"tin-a": 1, "tin-b": 1, "seul": 2}, {1: {"name": "A Tin"}, 2: {"name": "X Booster Box"}})
     assert gardees == {"seul": 2} and set(ecartees) == {"tin-a", "tin-b"}
     assert c.incredible(96995.81, None) and c.incredible(99.99, 49999) and c.incredible(8812, 360000)
+    assert c.autre_produit(1.15, 672) and c.autre_produit(185.52, 42.26) and not c.autre_produit(100, 130) and not c.autre_produit(None, 5)
     assert not c.incredible(184.48, 150) and not c.incredible(185, 20, temoin=170) and c.incredible(96995, None, temoin=9000)
     assert c.offre(1_000_000) is None and c.offre(0) is None and c.offre(12.5) == 12.5
     # Une fiche jumelle mal orthographiée serait ignorée en silence.
