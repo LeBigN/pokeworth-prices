@@ -22,6 +22,7 @@ import sys
 
 from blend import blend, smooth
 from cardmarket_source import CardmarketSource
+import controle
 from ebay_sold import EbaySoldSource
 from market_sources import EbaySource, TcgplayerSource
 
@@ -45,8 +46,9 @@ def fetch_quote(item: dict, previous_trend=None) -> dict:
     l'ancien prix est alors conservé. Pour changer de fournisseur, il suffit de réécrire cette fonction.
     """
     prices, extra = {}, {}
+    tcg = _EXTRA.get("tcgplayer")
     try:
-        cm = _SOURCE.quote(item)
+        cm = _SOURCE.quote(item, tcg.quote_eur(item) if tcg else None)
         prices["cardmarket"] = cm["trend"]
         extra = {"low_fr": cm["low_fr"], "avg_30d": cm["avg_30d"]}
     except LookupError:
@@ -66,6 +68,27 @@ def fetch_quote(item: dict, previous_trend=None) -> dict:
         extra["n_sales"] = sold["n"]
         extra["low_fr"] = sold["low"]      # plus bas prix réellement payé en France (ventes françaises uniquement)
     return {"trend": smooth(value, previous_trend), "sources": kept, **extra}
+
+
+def verdict(item: dict, today: str) -> tuple[str | None, dict | None]:
+    """(raison de masquage, estimation) d'après les sources du jour. Raison `None` : Cardmarket donne une vraie cote."""
+    iid = item["id"]
+    ecarte, douteux = _SOURCE.ecartes.get(iid), _SOURCE.douteux.get(iid)
+    pid = _SOURCE.matches.get(iid)
+    g = _SOURCE.guide.get(pid) or {}
+    if pid and not douteux and (g.get("trend") or g.get("avg")):
+        return None, None
+    tcg = _EXTRA.get("tcgplayer")
+    us = tcg.quote_eur(item) if tcg and iid not in getattr(tcg, "ecartes", {}) else None
+    estimation = None
+    if us:
+        estimation = {"value": us, "source": "TCGplayer (marché américain, converti)", "date": today}
+    elif pid and not douteux:
+        low = controle.offre(g.get("low"))
+        if low and low <= controle.OFFRE_MAX:
+            estimation = {"value": low, "source": "Offre la plus basse sur Cardmarket", "date": today}
+    reason = ecarte or douteux or ("pas de cote sur le marché de référence" if estimation else None)
+    return reason, estimation
 
 
 # --- Le reste est indépendant du fournisseur -------------------------------------------------
@@ -177,8 +200,17 @@ def main() -> None:
         if carried:
             old = {**{k: v for a in renamed[item["id"]] for k, v in previous.get(a, {}).items()}, **old,
                    "history": carried + old.get("history", [])}     # les points du nouvel id l'emportent le même jour
+        iid, pid = item["id"], _SOURCE.matches.get(item["id"])
+        hidden = old.get("history_masque", [])
+        previous_trend = old.get("trend")
+        # Fiche changée (ou demi-display jusqu'ici au prix du display) : ni lissage ni courbe repris de l'autre produit.
+        other_product = old.get("cm") != pid if "cm" in old else controle.est_demi(item)
+        if other_product:
+            hidden, old, previous_trend = hidden + old.get("history", []), {}, None
+        elif old.get("masque"):
+            old, hidden = {**old, "history": hidden + old.get("history", [])}, []
         try:
-            quote = fetch_quote(item, old.get("trend"))
+            quote = fetch_quote(item, previous_trend)
             fresh = True
         except Exception as error:  # noqa: BLE001 - on garde l'ancien prix quoi qu'il arrive
             print(f"! {item['id']} : {error}", file=sys.stderr)
@@ -188,7 +220,15 @@ def main() -> None:
 
         history = merge_history(old.get("history", []), now, quote.get("trend") if fresh else None, quote.get("low_fr") if fresh else None)
         history = clip_before_release(history, item.get("date_sortie"))
-        prices.append({
+        reason, estimate = verdict(item, now.date().isoformat())
+        if not reason and not fresh and history:
+            last = history[-1]
+            if (now.date() - parse(last["date"]).date()).days > controle.PERIME_JOURS:
+                reason = "prix périmé"
+                estimate = {"value": last["trend"], "source": "Dernier relevé connu", "date": last["date"][:10]}
+        if reason:
+            quote, history, hidden = {}, [], hidden + history
+        entry = {
             "id": item["id"],
             "trend": quote.get("trend"),
             "low_fr": quote.get("low_fr"),
@@ -196,11 +236,22 @@ def main() -> None:
             "sources": quote.get("sources") or old.get("sources"),
             "n_sales": quote.get("n_sales") if fresh else old.get("n_sales"),
             "history": history,
-        })
+        }
+        entry["cm"] = pid      # fiche Cardmarket retenue (null : aucune)
+        if reason:
+            entry.update(masque=reason, sources=None, avg_30d=None)
+        if estimate:
+            entry["estimation"] = estimate
+        if hidden:
+            entry["history_masque"] = hidden      # conservé, jamais affiché
+        prices.append(entry)
 
     if failures == len(items):
         sys.exit("Aucun prix récupéré : prices.json n'est pas modifié.")
 
+    before, after = (sum(1 for p in rows if p.get("trend")) for rows in (previous.values(), prices))
+    if after < 0.85 * before:       # une source cassée ne vide pas l'app : le fichier en ligne reste, le relevé échoue
+        sys.exit(f"Refusé : {after} cotes contre {before} publiées.")
     feed = {"version": 1, "updated_at": iso(now), "currency": "EUR", "prices": prices}
     out.write_text(json.dumps(feed, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"{len(items) - failures}/{len(items)} prix mis à jour -> {out}")

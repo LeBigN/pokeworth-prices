@@ -113,3 +113,6 @@ En build Debug, si `AppConfig.priceFeedURL` est `nil`, l'app lit `prices_sample.
 Fichier statique du même type que `prices.json`, à héberger au même endroit et à renseigner dans `AppConfig.newsFeedURL`.
 Format : voir `news.example.json` (`kind` = `release`, `announcement` ou `visual` ; `releaseDate` déclenche le compte à rebours et le rappel du jour J ;
 `isMajor` met l'actualité à la une et l'envoie en notification individuelle). Prévoir un ETag (GitHub Pages / raw le fait) : l'app ne retélécharge que si le fichier change.
+
+## Contrôles des prix (23/12/2026, `controle.py`)
+Un prix n'est publié que s'il désigne bien le produit et reste crédible. Sinon : `trend` vide, `masque` (raison), éventuellement `estimation` {value, source, date}, et la courbe passe dans `history_masque` (rien n'est supprimé). Ces clés sont ajoutées : les anciennes versions de l'app les ignorent. Une fiche Cardmarket partagée par plusieurs produits est refusée, sauf liste relue `PARTAGE_OK`. Retour arrière : `git revert -m 1 <fusion>`.
