@@ -11,6 +11,7 @@ import re
 OFFRE_MAX = 500          # euros : au-delà, une offre isolée ne vaut pas même une estimation
 OFFRE_FICTIVE = 100_000  # « prix le plus bas » de remplissage (1 000 000, 360 000…)
 ECART_MAX = 5.0          # rapport tendance / offre la plus basse au-delà duquel l'une des deux est fausse
+ECART_AUTRE_PRODUIT = 2.0
 CHER_SANS_OFFRE = 5000   # euros : une tendance plus haute sans aucune offre n'est pas crédible
 PERIME_JOURS = 30
 
@@ -31,6 +32,20 @@ PARTAGE_OK = {
     "etb-eb05-etb-poing-rapide", "blister-eb11-b2-klappblister-allemand", "coffret-eb125-cof-lugia-coin-unown-v-lugia-v-special-collection",
     "coffret-eb125-cof-special-unown-v-lugia-v", "other-ev05-spec", "other-ev05-spec-build-battle", "bundle-ev06-bdl",
     "other-ev07-spec", "other-ev10-spec", "bundle-ev105w-bdl",
+    # 24/12/2026 : fiches jumelles, même produit d'après la photo ou le titre exact.
+    "blister-me05-1-booster-ramoloss", "tripack-ev03-tripack", "tripack-ev03-tp-hooaks",
+    "tin-eb105-poke-ball-tin-pokemon-go-poke-ball-hyper-ball", "other-eb105-sc-poke-ball-tin",
+    "coffret-eb045-collection-folle-aventure-avec-pin-s-destinees-radieuses-polthegeist-d", "coffret-eb045-cof-polteageist-mad-party",
+    "tripack-sl10-tripack-soleil-et-lune-alliance-infaillible", "tripack-sl10-tp-jungko",
+    "tripack-sl09-tripack-soleil-et-lune-duo-de-choc", "tripack-sl09-tp-ultra-necrozma",
+    "tripack-xy09-tripack-xy-rupture-turbo", "tripack-xy09-tp-nephrom",
+    "other-me03-duopack-2-boosters-equilibre-parfait", "blister-cs-duopack-mars-2026-mystherbe-ortide-et-rafflesia",
+    "other-ev105b-display-de-mini-boites-ecarlate-et-violet-foudre-noire", "tin-ev105b-md-unova",
+    "etb-xy12-coffret-dresseur-d-elite", "etb-xy12-etb-dracaufeu",
+    "coffret-cs-cof-premium-arceus-vstar", "coffret-eb11-cof-arceus-vstar",
+    "coffret-cel25-cof-dracaufeu-v-de-peter", "coffret-cel25-cof-dracaufeu-v-de-peter-lance-s",
+    "blister-cs-duopack-octobre-2026-ectoplasma-mimiqui-et-marshadow", "blister-me05-2-boosters-ectoplasma",
+    "blister-eb03-bb-bonus-pack",
 }
 
 
@@ -78,6 +93,11 @@ def filtrer(items: list[dict], correspondances: dict, produits: dict) -> tuple[d
 
 def offre(low) -> float | None:
     return round(float(low), 2) if low and 0 < low < OFFRE_FICTIVE else None
+
+
+def autre_produit(ancien, brut) -> bool:
+    """Mesuré le 24/12/2026 : sur 1 001 fiches inchangées, écart de 28 % au plus entre l'ancien prix publié et la cote du jour (une exception, fausse)."""
+    return bool(ancien and brut) and max(ancien, brut) / min(ancien, brut) > ECART_AUTRE_PRODUIT
 
 
 def incredible(trend: float, low, temoin: float | None = None) -> str | None:
