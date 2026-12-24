@@ -14,6 +14,7 @@ ECART_MAX = 5.0          # rapport tendance / offre la plus basse au-delà duque
 ECART_AUTRE_PRODUIT = 2.0
 CHER_SANS_OFFRE = 5000   # euros : une tendance plus haute sans aucune offre n'est pas crédible
 PERIME_JOURS = 30
+COTE_FICTIVE = 0.05     # euros : cote de remplissage de Cardmarket (displays EX à 0,02 €), jamais le prix d'un produit scellé
 
 # Fiches partagées par plusieurs produits du catalogue : seuls ceux-ci la désignent bien (relu à la main le 23/12/2026).
 # Tout autre partage, présent ou futur, est refusé.
@@ -102,6 +103,8 @@ def autre_produit(ancien, brut) -> bool:
 
 def incredible(trend: float, low, temoin: float | None = None) -> str | None:
     """`temoin` : prix d'un second marché ; à moins d'un facteur 2 de la tendance, il la confirme."""
+    if trend <= COTE_FICTIVE:
+        return "tendance et offres incompatibles"
     if temoin and max(trend, temoin) / min(trend, temoin) <= 2:
         return None
     low = offre(low)
