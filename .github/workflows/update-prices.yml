@@ -62,3 +62,15 @@ jobs:
             echo "push refusé, nouvel essai ($i)"; sleep 3
           done
           exit 1
+
+  # Vigie indépendante : le prix marché FR vient d'un autre dépôt ; s'il ne bouge plus, ses tâches planifiées sont arrêtées. Échec = notification GitHub.
+  vigie:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prix marché FR encore actualisé (moins de 4 jours)
+        run: |
+          d=$(jq -r .date prix_fr/prix_fr.json)
+          age=$(( ($(date -u +%s) - $(date -u -d "$d" +%s)) / 86400 ))
+          echo "Dernier prix marché FR : $d ($age jour(s))"
+          [ "$age" -lt 4 ] || { echo "::error::Prix marché FR non actualisé depuis $age jours : vérifier les Actions du dépôt serveur."; exit 1; }
