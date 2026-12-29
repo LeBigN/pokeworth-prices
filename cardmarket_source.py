@@ -190,7 +190,7 @@ class CardmarketSource:
 
     # -- prix ----------------------------------------------------------------------------------
 
-    def quote(self, item: dict, temoin: float | None = None) -> dict:
+    def quote(self, item: dict, temoin: float | None = None, veille: float | None = None) -> dict:
         pid = self.matches.get(item["id"])
         if pid is None:
             raise LookupError("produit Cardmarket non associé (voir --report)")
@@ -200,12 +200,12 @@ class CardmarketSource:
         trend = g.get("trend") or g.get("avg") or None
         if not trend or trend <= 0:
             raise LookupError(f"prix nul pour idProduct {pid}")
-        raison = controle.incredible(float(trend), g.get("low"), temoin)
+        raison = controle.incredible(float(trend), g.get("low"), temoin, veille)
         if raison:
             self.douteux[item["id"]] = raison
             raise LookupError(f"{raison} (idProduct {pid})")
         return {"trend": round(float(trend), 2),
-                "low_fr": controle.offre(g.get("low")),
+                "low_fr": controle.offre_credible(trend, g.get("low")),
                 "avg_30d": round(float(g["avg30"]), 2) if g.get("avg30") else None}
 
     def report(self, items: list[dict]) -> str:

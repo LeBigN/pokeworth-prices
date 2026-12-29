@@ -48,7 +48,7 @@ def fetch_quote(item: dict, previous_trend=None) -> dict:
     prices, extra = {}, {}
     tcg = _EXTRA.get("tcgplayer")
     try:
-        cm = _SOURCE.quote(item, tcg.quote_eur(item) if tcg else None)
+        cm = _SOURCE.quote(item, tcg.quote_eur(item) if tcg else None, previous_trend)
         prices["cardmarket"] = cm["trend"]
         extra = {"low_fr": cm["low_fr"], "avg_30d": cm["avg_30d"]}
     except LookupError:
@@ -220,14 +220,14 @@ def main() -> None:
             quote = {key: old.get(key) for key in ("trend", "low_fr", "avg_30d")}
             fresh = False
 
+        reason, estimate = verdict(item, now.date().isoformat())
+        # Pas de prix fiable aujourd'hui : le dernier prix réel publié reste, à la date de son relevé (dernier point de `history`), sans limite de
+        # durée. Seul un prix d'un autre produit (fiche écartée) est retiré.
+        if controle.tenir(old, reason, iid in _SOURCE.ecartes):
+            quote, fresh = {key: old.get(key) for key in ("trend", "low_fr", "avg_30d", "sources")}, False
+            reason = estimate = None
         history = merge_history(old.get("history", []), now, quote.get("trend") if fresh else None, quote.get("low_fr") if fresh else None)
         history = clip_before_release(history, item.get("date_sortie"))
-        reason, estimate = verdict(item, now.date().isoformat())
-        if not reason and not fresh and history:
-            last = history[-1]
-            if (now.date() - parse(last["date"]).date()).days > controle.PERIME_JOURS:
-                reason = "prix périmé"
-                estimate = {"value": last["trend"], "source": "Dernier relevé connu", "date": last["date"][:10]}
         if reason:
             quote, history, hidden = {}, [], hidden + history
         entry = {

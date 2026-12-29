@@ -22,6 +22,11 @@ def main():
     assert c.incredible(96995.81, None) and c.incredible(99.99, 49999) and c.incredible(8812, 360000)
     assert c.autre_produit(1.15, 672) and c.autre_produit(185.52, 42.26) and not c.autre_produit(100, 130) and not c.autre_produit(None, 5)
     assert not c.incredible(184.48, 150) and not c.incredible(185, 20, temoin=170) and c.incredible(96995, None, temoin=9000)
+    # 29/12/2026 : coffret Méga-Dracaufeu X-ex, 181,98 € la veille ; une offre isolée absurde ne le masque plus
+    assert c.incredible(183, 9) and not c.incredible(183, 9, veille=181.98) and c.incredible(900, 100, veille=181.98) and c.incredible(.02, 9, veille=.02)
+    assert c.tenir({"trend": 181.98}, "tendance et offres incompatibles", False) and not c.tenir({"trend": 181.98}, "fiche partagée", True)
+    assert not c.tenir({"trend": 181.98}, None, False) and not c.tenir({}, "x", False) and not c.tenir({"trend": 5, "masque": "x"}, "x", False)
+    assert c.offre_credible(188.14, 15) is None and c.offre_credible(188.14, 134.9) == 134.9 and c.offre_credible(12, 2) == 2
     assert c.offre(1_000_000) is None and c.offre(0) is None and c.offre(12.5) == 12.5
     # Une fiche jumelle mal orthographiée serait ignorée en silence.
     ici = pathlib.Path(__file__).resolve().parent

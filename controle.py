@@ -13,7 +13,6 @@ OFFRE_FICTIVE = 100_000  # « prix le plus bas » de remplissage (1 000 000, 360
 ECART_MAX = 5.0          # rapport tendance / offre la plus basse au-delà duquel l'une des deux est fausse
 ECART_AUTRE_PRODUIT = 2.0
 CHER_SANS_OFFRE = 5000   # euros : une tendance plus haute sans aucune offre n'est pas crédible
-PERIME_JOURS = 30
 COTE_FICTIVE = 0.05     # euros : cote de remplissage de Cardmarket (displays EX à 0,02 €), jamais le prix d'un produit scellé
 
 # Fiches partagées par plusieurs produits du catalogue : seuls ceux-ci la désignent bien (relu à la main le 23/12/2026).
@@ -96,16 +95,28 @@ def offre(low) -> float | None:
     return round(float(low), 2) if low and 0 < low < OFFRE_FICTIVE else None
 
 
+def offre_credible(trend: float, low) -> float | None:
+    """Une offre plus de cinq fois sous une cote confirmée (15 € pour un coffret à 188 €) n'est pas son prix le plus bas."""
+    low = offre(low)
+    return None if low and trend > 50 and trend / low > ECART_MAX else low
+
+
 def autre_produit(ancien, brut) -> bool:
     """Mesuré le 24/12/2026 : sur 1 001 fiches inchangées, écart de 28 % au plus entre l'ancien prix publié et la cote du jour (une exception, fausse)."""
     return bool(ancien and brut) and max(ancien, brut) / min(ancien, brut) > ECART_AUTRE_PRODUIT
 
 
-def incredible(trend: float, low, temoin: float | None = None) -> str | None:
-    """`temoin` : prix d'un second marché ; à moins d'un facteur 2 de la tendance, il la confirme."""
+def tenir(ancien: dict, raison: str | None, ecarte: bool) -> bool:
+    """Vrai si le dernier prix publié (même fiche, jamais masqué) est gardé faute de prix fiable aujourd'hui."""
+    return bool(raison and not ecarte and ancien.get("trend") and not ancien.get("masque"))
+
+
+def incredible(trend: float, low, temoin: float | None = None, veille: float | None = None) -> str | None:
+    """`temoin` : prix d'un second marché ; `veille` : dernier prix publié du même produit. À moins d'un facteur 2 de la tendance, l'un des deux la
+    confirme : une offre isolée absurde ne fait pas disparaître un prix qui n'a pas bougé (29/12/2026)."""
     if trend <= COTE_FICTIVE:
         return "tendance et offres incompatibles"
-    if temoin and max(trend, temoin) / min(trend, temoin) <= 2:
+    if any(t and max(trend, t) / min(trend, t) <= 2 for t in (temoin, veille)):
         return None
     low = offre(low)
     if low and max(trend, low) > 50 and max(trend, low) / min(trend, low) > ECART_MAX:
